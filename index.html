@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CyberFit BMI - 雲端健康系統</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Noto+Sans+TC:wght@300;500;700&display=swap');
+        
+        :root {
+            --primary: #00f2ff;
+            --secondary: #7000ff;
+            --bg-dark: #0f172a;
+        }
+
+        body {
+            font-family: 'Noto Sans TC', 'Orbitron', sans-serif;
+            background-color: var(--bg-dark);
+            color: #e2e8f0;
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(0, 242, 255, 0.05) 0%, transparent 20%),
+                radial-gradient(circle at 90% 80%, rgba(112, 0, 255, 0.05) 0%, transparent 20%);
+            min-height: 100vh;
+        }
+
+        .glass {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        .cyber-btn {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .cyber-btn:hover {
+            box-shadow: 0 0 20px rgba(0, 242, 255, 0.5);
+            transform: scale(1.02);
+        }
+
+        .gradient-text {
+            background: linear-gradient(90deg, #00f2ff, #7000ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .login-overlay {
+            background: rgba(15, 23, 42, 0.95);
+            z-index: 100;
+        }
+
+        @keyframes pulse-cyan {
+            0% { box-shadow: 0 0 0 0 rgba(0, 242, 255, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(0, 242, 255, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(0, 242, 255, 0); }
+        }
+
+        .auth-active {
+            animation: pulse-cyan 2s infinite;
+        }
+    </style>
+</head>
+<body class="py-10 px-4">
+    <!-- Login Overlay -->
+    <div id="login-screen" class="fixed inset-0 login-overlay flex items-center justify-center p-4">
+        <div class="glass p-10 rounded-3xl max-w-sm w-full text-center">
+            <h1 class="text-3xl font-bold mb-2 font-['Orbitron'] gradient-text">CYBER FIT</h1>
+            <p class="text-slate-400 text-sm mb-8 tracking-widest">請先驗證您的身分</p>
+            <button id="google-login-btn" class="w-full bg-white text-slate-900 font-bold py-3 px-6 rounded-xl flex items-center justify-center space-x-3 hover:bg-slate-100 transition shadow-xl">
+                <svg class="w-5 h-5" viewBox="0 0 24 24">
+                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/>
+                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                </svg>
+                <span>使用 Google 登入</span>
+            </button>
+            <p id="auth-status" class="mt-6 text-xs text-slate-500 font-mono italic">等待系統初始化...</p>
+        </div>
+    </div>
+
+    <div class="max-w-6xl mx-auto opacity-0 transition-opacity duration-1000" id="main-content">
+        <!-- Header -->
+        <header class="flex flex-col md:flex-row justify-between items-center mb-12 gap-6">
+            <div class="text-center md:text-left">
+                <h1 class="text-5xl font-bold mb-2 tracking-tighter">
+                    <span class="gradient-text font-['Orbitron']">CYBER FIT</span>
+                </h1>
+                <p class="text-slate-400 font-light tracking-widest uppercase text-xs">雲端智能健康監測</p>
+            </div>
+            
+            <div class="flex items-center space-x-4 glass px-4 py-2 rounded-2xl border-cyan-500/20">
+                <img id="user-photo" src="" class="w-10 h-10 rounded-full border-2 border-cyan-400 auth-active" alt="User">
+                <div class="text-left">
+                    <p id="user-name" class="text-sm font-bold text-slate-200">User</p>
+                    <button onclick="handleLogout()" class="text-[10px] text-slate-500 hover:text-cyan-400 uppercase tracking-tighter transition">登出系統</button>
+                </div>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div class="lg:col-span-1 space-y-6">
+                <div class="glass p-8 rounded-3xl card overflow-hidden border-cyan-500/20">
+                    <h2 class="text-xl font-bold mb-6 flex items-center text-cyan-400 uppercase tracking-wider">
+                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5L6 9H2v6h4l5 4V5z"></path></svg>
+                        數據掃描
+                    </h2>
+                    
+                    <div class="space-y-6">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 uppercase mb-2">Height 身高 (cm)</label>
+                            <input type="number" id="height" placeholder="000" class="w-full bg-slate-900/50 border border-slate-700 px-4 py-3 rounded-xl focus:border-cyan-500 outline-none transition text-cyan-400 text-xl font-mono">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 uppercase mb-2">Weight 體重 (kg)</label>
+                            <input type="number" id="weight" placeholder="00.0" class="w-full bg-slate-900/50 border border-slate-700 px-4 py-3 rounded-xl focus:border-cyan-500 outline-none transition text-cyan-400 text-xl font-mono">
+                        </div>
+                        <button onclick="calculateAndSave()" class="w-full cyber-btn text-white font-bold py-4 rounded-xl shadow-lg">同步至雲端核心</button>
+                    </div>
+                </div>
+
+                <div class="glass p-6 rounded-3xl text-center">
+                    <p class="text-slate-500 text-xs mb-2 uppercase tracking-widest font-bold">Cloud Sync</p>
+                    <div class="flex items-center justify-center space-x-2">
+                        <div id="sync-indicator" class="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></div>
+                        <span id="sync-status" class="text-emerald-500 font-mono text-[10px] tracking-widest uppercase">Connected</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="lg:col-span-2 space-y-8">
+                <!-- Result Display -->
+                <div id="result-container" class="glass p-8 rounded-3xl hidden">
+                    <div class="flex flex-col md:flex-row items-center justify-between gap-8">
+                        <div class="text-center md:text-left">
+                            <p class="text-slate-500 uppercase tracking-widest text-xs mb-1">您的身體指數</p>
+                            <div class="text-7xl font-bold font-['Orbitron'] gradient-text" id="bmi-value">00.0</div>
+                            <div id="status-tag" class="mt-4 px-6 py-1 rounded-full text-xs font-bold uppercase tracking-widest inline-block border">
+                                NORMAL
+                            </div>
+                        </div>
+                        <div class="flex-1 w-full max-w-sm">
+                            <p id="suggestion" class="text-slate-400 text-sm italic leading-relaxed"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Chart Card -->
+                <div class="glass p-8 rounded-3xl">
+                    <h2 class="text-xl font-bold mb-6 flex items-center text-purple-400 uppercase tracking-wider">
+                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"></path></svg>
+                        雲端趨勢分析
+                    </h2>
+                    <div class="h-64 w-full">
+                        <canvas id="bmiChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- History Table -->
+                <div class="glass rounded-3xl overflow-hidden">
+                    <div class="px-8 py-6 border-b border-slate-700">
+                        <h2 class="font-bold uppercase tracking-widest text-slate-300">雲端日誌同步</h2>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left">
+                            <thead class="text-slate-500 text-xs uppercase font-bold bg-slate-900/30">
+                                <tr>
+                                    <th class="px-8 py-4">時間軸</th>
+                                    <th class="px-8 py-4">數據</th>
+                                    <th class="px-8 py-4">BMI</th>
+                                    <th class="px-8 py-4">狀態</th>
+                                </tr>
+                            </thead>
+                            <tbody id="history-body" class="text-sm divide-y divide-slate-800"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+        import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+        import { getFirestore, collection, addDoc, query, where, orderBy, onSnapshot, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+        // Firebase Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyBT4AAwdO2E4ygubSkorg7USmEIykwLAws",
+            authDomain: "bmi-53677.firebaseapp.com",
+            projectId: "bmi-53677",
+            storageBucket: "bmi-53677.firebasestorage.app",
+            messagingSenderId: "141037657581",
+            appId: "1:141037657581:web:37ccd6c018460e03115be4"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const provider = new GoogleAuthProvider();
+
+        let bmiChart;
+        let currentUser = null;
+        let unsubscribe = null;
+        const appId = 'bmi-53677'; // 根據 Firebase Project ID 定義
+
+        // UI 元素
+        const loginScreen = document.getElementById('login-screen');
+        const mainContent = document.getElementById('main-content');
+        const authStatus = document.getElementById('auth-status');
+
+        // 初始化圖表
+        function initChart() {
+            const ctx = document.getElementById('bmiChart').getContext('2d');
+            bmiChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'BMI 歷史趨勢',
+                        data: [],
+                        borderColor: '#00f2ff',
+                        backgroundColor: 'rgba(0, 242, 255, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 3,
+                        pointRadius: 4,
+                        pointBackgroundColor: '#7000ff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#64748b' } },
+                        x: { grid: { display: false }, ticks: { color: '#64748b' } }
+                    }
+                }
+            });
+        }
+
+        // 登入處理
+        document.getElementById('google-login-btn').onclick = async () => {
+            try {
+                authStatus.innerText = "驗證中...";
+                await signInWithPopup(auth, provider);
+            } catch (error) {
+                authStatus.innerText = "登入失敗: " + error.message;
+            }
+        };
+
+        window.handleLogout = () => {
+            signOut(auth).then(() => {
+                location.reload();
+            });
+        };
+
+        // 監聽登入狀態
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                currentUser = user;
+                loginScreen.classList.add('hidden');
+                mainContent.classList.remove('opacity-0');
+                
+                document.getElementById('user-name').innerText = user.displayName;
+                document.getElementById('user-photo').src = user.photoURL;
+                
+                initChart();
+                listenToData();
+            } else {
+                loginScreen.classList.remove('hidden');
+                mainContent.classList.add('opacity-0');
+            }
+        });
+
+        // 監聽 Firestore 資料
+        function listenToData() {
+            if (!currentUser) return;
+            
+            // 使用規則：/artifacts/{appId}/users/{userId}/{collectionName}
+            const q = query(
+                collection(db, 'artifacts', appId, 'users', currentUser.uid, 'bmi_records'),
+                // 注意：依照規則，Firestore 簡單查詢不建議過多排序/過濾組合，此處僅簡單抓取
+            );
+
+            if (unsubscribe) unsubscribe();
+
+            unsubscribe = onSnapshot(q, (snapshot) => {
+                const records = [];
+                snapshot.forEach(doc => {
+                    records.push({ id: doc.id, ...doc.data() });
+                });
+
+                // 在內存中排序，避免需要 Firebase Index
+                records.sort((a, b) => (b.timestamp?.seconds || 0) - (a.timestamp?.seconds || 0));
+                
+                updateUI(records.slice(0, 10)); // 只顯示最近 10 筆
+            }, (error) => {
+                console.error("Sync error:", error);
+                notify("ERROR: 同步失敗，請檢查網路。");
+            });
+        }
+
+        // 更新 UI
+        function updateUI(records) {
+            const body = document.getElementById('history-body');
+            const sortedRecords = [...records].reverse(); // 圖表由舊到新
+
+            // 圖表
+            bmiChart.data.labels = sortedRecords.map(r => r.date || '');
+            bmiChart.data.datasets[0].data = sortedRecords.map(r => r.bmi);
+            bmiChart.update();
+
+            // 表格
+            body.innerHTML = records.map(r => `
+                <tr class="hover:bg-slate-800/50 transition">
+                    <td class="px-8 py-4">
+                        <div class="text-slate-300 font-mono text-xs">${r.date}</div>
+                    </td>
+                    <td class="px-8 py-4 font-mono text-cyan-400 text-xs">${r.weight}kg / ${r.height}cm</td>
+                    <td class="px-8 py-4 font-bold text-slate-200">${r.bmi}</td>
+                    <td class="px-8 py-4">
+                        <span class="text-[10px] px-2 py-0.5 rounded border border-slate-700 text-slate-500 uppercase">${r.status}</span>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // 計算並儲存
+        window.calculateAndSave = async () => {
+            const h = document.getElementById('height').value;
+            const w = document.getElementById('weight').value;
+
+            if (!h || !w || h <= 0 || w <= 0) {
+                notify("無效的參數");
+                return;
+            }
+
+            const bmi = (w / ((h / 100) ** 2)).toFixed(1);
+            const info = getBMIInfo(bmi);
+            
+            // 顯示結果動畫
+            const resContainer = document.getElementById('result-container');
+            resContainer.classList.remove('hidden');
+            document.getElementById('bmi-value').innerText = bmi;
+            document.getElementById('status-tag').innerText = info.label;
+            document.getElementById('status-tag').className = `mt-4 px-6 py-1 rounded-full text-xs font-bold uppercase tracking-widest inline-block border ${info.colorClass}`;
+            document.getElementById('suggestion').innerText = info.msg;
+
+            // 存入 Firestore
+            try {
+                setSyncStatus('Syncing...', 'text-amber-500', 'bg-amber-500');
+                await addDoc(collection(db, 'artifacts', appId, 'users', currentUser.uid, 'bmi_records'), {
+                    height: h,
+                    weight: w,
+                    bmi: bmi,
+                    status: info.label,
+                    date: new Date().toLocaleDateString() + ' ' + new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+                    timestamp: serverTimestamp()
+                });
+                setSyncStatus('Connected', 'text-emerald-500', 'bg-emerald-500');
+                notify("雲端同步成功");
+            } catch (e) {
+                console.error("Save error:", e);
+                notify("同步失敗");
+                setSyncStatus('Error', 'text-red-500', 'bg-red-500');
+            }
+        };
+
+        function getBMIInfo(bmi) {
+            if (bmi < 18.5) return { label: 'Underweight', colorClass: 'border-blue-500/50 text-blue-400', msg: '掃描顯示能量儲備不足，建議增加優質蛋白質攝取。' };
+            if (bmi < 24) return { label: 'Optimal', colorClass: 'border-emerald-500/50 text-emerald-400', msg: '系統狀態極佳，生理數值處於最佳平衡點。' };
+            if (bmi < 27) return { label: 'Overweight', colorClass: 'border-amber-500/50 text-amber-400', msg: '偵測到輕微負荷，建議調整代謝率，增加心肺活動。' };
+            return { label: 'Obese', colorClass: 'border-red-500/50 text-red-400', msg: '核心過載警告。請啟動長期健康修正計畫。' };
+        }
+
+        function setSyncStatus(text, textColor, dotColor) {
+            const status = document.getElementById('sync-status');
+            const dot = document.getElementById('sync-indicator');
+            status.innerText = text;
+            status.className = `${textColor} font-mono text-[10px] tracking-widest uppercase`;
+            dot.className = `w-2 h-2 rounded-full animate-pulse ${dotColor}`;
+        }
+
+        function notify(msg) {
+            const toast = document.createElement('div');
+            toast.className = "fixed bottom-10 left-1/2 -translate-x-1/2 glass px-6 py-3 rounded-full text-[10px] font-bold tracking-widest text-cyan-400 z-50 border border-cyan-500/50";
+            toast.innerText = msg;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+    </script>
+</body>
+</html>
